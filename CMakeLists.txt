@@ -18,13 +18,19 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 
 option(VICELUA_TESTS "build the offline tests" ON)
+# under another project (ViceMenu, which shares the lua host): only the lua host, no luau, plugins, tests or package
+if(PROJECT_IS_TOP_LEVEL)
+  set(VICELUA_HOST_ONLY OFF)
+else()
+  set(VICELUA_HOST_ONLY ON)
+endif()
 
 # the ViceHook for Linux sdk the plugins build against: its include/ and lib/libViceHook.so
 set(VICEHOOK_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../ViceHook/dist/sdk" CACHE PATH "the ViceHook for Linux sdk folder")
 if(NOT EXISTS "${VICEHOOK_SDK}/include/vicehook/main.h" OR NOT EXISTS "${VICEHOOK_SDK}/lib/libViceHook.so")
   message(FATAL_ERROR "no ViceHook for Linux sdk at ${VICEHOOK_SDK}: build and install ViceHook, or pass -DVICEHOOK_SDK=<dir>")
 endif()
-add_library(vicehook SHARED IMPORTED)
+add_library(vicehook SHARED IMPORTED GLOBAL)
 set_target_properties(vicehook PROPERTIES
   IMPORTED_LOCATION "${VICEHOOK_SDK}/lib/libViceHook.so"
   IMPORTED_NO_SONAME OFF
@@ -47,11 +53,12 @@ list(TRANSFORM LUA_SOURCES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lua/)
 list(TRANSFORM LUA_SOURCES APPEND .c)
 set_source_files_properties(${LUA_SOURCES} PROPERTIES LANGUAGE CXX)
 add_library(lua54 STATIC ${LUA_SOURCES})
-target_include_directories(lua54 PUBLIC third_party/lua)
+target_include_directories(lua54 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lua)
 target_compile_definitions(lua54 PUBLIC LUA_USE_LINUX)
 target_compile_options(lua54 PRIVATE -w)
 
 # ---- luau 0.750, fetched at configure time ---------------------------------------------------------------------
+if(NOT VICELUA_HOST_ONLY)
 include(FetchContent)
 # populate, not make available: only the vm and the compiler get built, not the rest of luau's targets
 if(POLICY CMP0169)
@@ -71,11 +78,12 @@ add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL SYSTEM)
 # luau's own code, not ours: its warnings are its maintainers'
 target_compile_options(Luau.VM PRIVATE -w)
 target_compile_options(Luau.Compiler PRIVATE -w)
+endif()
 
 # ---- vh.lua and lua/lib/*.lua as bytes for lua/host.cpp, made again when they change -----------------------------
 set(VL_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/vh.lua)
-file(READ src/lua/vh.lua VH_LUA_HEX HEX)
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/vh.lua VH_LUA_HEX HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "char(0x\\1)," VH_LUA_HEX "${VH_LUA_HEX}")
 file(GLOB VH_LIB_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/lua/lib/*.lua)
 set(VH_LIBS "")
@@ -94,9 +102,13 @@ file(CONFIGURE OUTPUT ${VL_GENERATED}/vh_lua.h
 
 # ---- the hosts, without the game: what the plugins and the tests share -------------------------------------------
 add_library(luahost STATIC src/lua/host.cpp)
-target_include_directories(luahost PUBLIC src PRIVATE ${VL_GENERATED})
+target_include_directories(luahost PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src PRIVATE ${VL_GENERATED})
 target_link_libraries(luahost PUBLIC lua54 vicehook_headers)
 target_compile_options(luahost PRIVATE ${VL_WARNINGS} ${VL_NO_UNIQUE})
+
+if(VICELUA_HOST_ONLY)
+  return()
+endif()
 
 add_library(luauhost STATIC src/luau/host.cpp)
 target_include_directories(luauhost PUBLIC src)
