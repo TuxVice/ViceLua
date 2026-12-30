@@ -364,6 +364,10 @@ inline int padBit(int vk) {
 }
 inline int bitCount(int m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
 
+// The pad's open key: d-pad down and Y held together, in either order. On Windows it was RB + d-pad right, which the
+// game uses to switch characters.
+inline int padOpen() { return padBit(VK_GAMEPAD_DPAD_DOWN) | padBit(VK_GAMEPAD_Y); }
+
 // A hotkey's keys: "CTRL+SHIFT+F5" or "PAD LB+A" for ViceMenu.ini; "Ctrl+Shift+F5" or "LB+A" (LABEL) for the screen.
 inline std::string chordName(const Hotkey& h, bool label) {
     std::string s;
@@ -460,8 +464,7 @@ struct Bindings {
     std::string conflict(int vk, int k, const std::string& id, int mods = 0, int pad = 0, int when = 0) const {
         if (pad) {
             if (bitCount(pad) < 2) return "hold two or more buttons";
-            const int open = padBit(VK_GAMEPAD_RIGHT_SHOULDER) | padBit(VK_GAMEPAD_DPAD_RIGHT);
-            if ((pad & open) == open) return "RB + d-pad right opens the menu";
+            if ((pad & padOpen()) == padOpen()) return "d-pad down + Y/Triangle opens the menu";
         } else {
             if (!bindable(vk, hookKey[0], hookKey[1])) return "that key can't be bound";
             for (int o = K_OPEN; o < K_COUNT && !mods; o++)
