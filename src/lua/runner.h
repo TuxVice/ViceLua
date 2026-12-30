@@ -1,0 +1,77 @@
+// The part of ViceLua.so (plugins/vicelua.cpp) that needs no game: it starts the Lua host on the mods folder, stands
+// aside while ViceMenu.so is loaded, and drops what a mod asks of a menu. tests/lua/host.test.cpp runs it with its
+// stand-in game.
+#pragma once
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "host.h"
+#include "../common/settings.h"
+
+namespace vl {
+
+// ViceMenu.ini's [mods] off and [lua] memory_mb, when the player had ViceMenu before: what they switched off stays off.
+inline void readMenuIni(lh::Host& h, const std::string& path) {
+    std::string text;
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        char b[4096];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
+        fclose(f);
+    }
+    const vm::Ini ini = vm::Ini::parse(text);
+    h.setOff(vm::splitNames(ini.get("mods", "off"), 64));
+    long long mb = 0;
+    if (const std::string* v = ini.get("lua", "memory_mb"); v && vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024)
+        h.setMemoryCap(static_cast<size_t>(mb) << 20);
+}
+
+constexpr const char* kAside = "ViceMenu is loaded and runs the Lua mods; ViceLua stands aside";
+
+struct Runner {
+    lh::Game& game;
+    std::string dir;                 // the plugins folder, with a trailing slash: scripts/ and ViceMenu.ini in it
+    std::unique_ptr<lh::Host> host;   // null while ViceMenu runs the mods
+    bool aside = false;
+    std::vector<int> hot;             // keys down that a mod has bound, for the next frame
+    std::function<std::string(const std::string&)> whyOff;  // ViceHook's word on a mod it leaves out
+
+    // MENU: ViceMenu.so is loaded. Asked once a second, so a plugin reload that adds or drops ViceMenu is seen.
+    void check(bool menu) {
+        if (menu && host) {
+            host->close("shutdown");  // vh.on_unload first; their markers, phone tiles and sounds go too
+            host.reset();
+            hot.clear();
+            game.log(kAside);
+        } else if (menu && !aside) {
+            game.log(kAside);
+        } else if (!menu && !host) {
+            host = std::make_unique<lh::Host>(game);
+            host->noMenu = true;
+            readMenuIni(*host, dir + "ViceMenu.ini");
+            host->setAside(whyOff);
+            host->loadAll(dir + "scripts");  // it logs how many run
+        }
+        aside = menu;
+    }
+    // A key going down or up, as the keyboard handler gets it. No menu has the keys, so vh.on_key hears them all.
+    void key(int vk, bool down) {
+        if (!host || vk <= 0 || vk >= 256) return;
+        host->key(vk, down, false);
+        if (down && host->bound(vk)) hot.push_back(vk);
+    }
+    void frame() {
+        if (!host) return;
+        std::vector<int> keys;
+        keys.swap(hot);
+        for (int vk : keys) host->hotkey(vk);
+        host->frame();
+        // No menu shows pages or opens them: what a mod asks of one is dropped.
+        size_t m, p;
+        host->takeDirty(), host->takeOpen(&m, &p), host->takeBack();
+    }
+};
+
+}  // namespace vl
