@@ -56,8 +56,9 @@ Copy the contents of `dist/plugins/` into the `plugins/` folder of ViceHook's pa
 - A mod can only do what ViceHook for Linux can. Functions that rest on ViceHook exports that are still stubs there
   (the game's HUD messages, map markers, the phone, sounds and more; see ViceHook's `docs/STATUS.md`) give the same
   "not here" answers they give under an older ViceHook on Windows.
-- Without ViceMenu, which is not ported yet, a mod's menu pages and `vh.settings` pages are not shown, and
-  `vh.ask_text` gets no answer. This is how ViceLua behaves on Windows without ViceMenu too.
+- Without [ViceMenu for Linux](../ViceMenu), a mod's menu pages and `vh.settings` pages are not shown, and
+  `vh.ask_text` gets no answer. This is how ViceLua behaves on Windows without ViceMenu too. With `ViceMenu.so`
+  loaded, ViceLua stands aside and ViceMenu runs the Lua mods with their pages.
 
 ## Layout
 
