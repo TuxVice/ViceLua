@@ -2,7 +2,7 @@
 
 Lua and Luau mods for GTA VI on Linux. This is a native Linux build of the two script hosts of
 [ViceHook](https://github.com/0x000NULL/vicehook) 0.38.0, as plugins of
-ViceHook for Linux, which runs under PengVIn:
+[ViceHook for Linux](https://github.com/TuxVice/ViceHook), which runs under PengVIn:
 
 - **ViceLua.so** runs Lua 5.4 mods, each a folder with a `main.lua`, with ViceHook's `vh` API
   ([docs/lua-api.md](docs/lua-api.md)).
@@ -16,7 +16,7 @@ turned off alone with its file and line in `ViceHook.log`, and saving a mod's fi
 - x86-64 Linux, with PengVIn and ViceHook for Linux 0.38.0 installed
 - To build: CMake 3.21+, a C++20 compiler (GCC 12+ or Clang 16+), Ninja or Make, and network access the first time
   (CMake downloads Luau 0.750; Lua 5.4.7 is in `third_party/lua/`)
-- The ViceHook for Linux SDK. By default the build looks for it at `../ViceHook/dist/sdk`, where
+- The [ViceHook for Linux](https://github.com/TuxVice/ViceHook) SDK. By default the build looks for it at `../ViceHook/dist/sdk`, where
   `cmake --install build --prefix dist` in ViceHook puts it
 
 ## Building
@@ -56,7 +56,7 @@ Copy the contents of `dist/plugins/` into the `plugins/` folder of ViceHook's pa
 - A mod can only do what ViceHook for Linux can. Functions that rest on ViceHook exports that are still stubs there
   (the game's HUD messages, map markers, the phone, sounds and more; see ViceHook's `docs/STATUS.md`) give the same
   "not here" answers they give under an older ViceHook on Windows.
-- Without [ViceMenu for Linux](../ViceMenu), a mod's menu pages and `vh.settings` pages are not shown, and
+- Without [ViceMenu for Linux](https://github.com/TuxVice/ViceMenu), a mod's menu pages and `vh.settings` pages are not shown, and
   `vh.ask_text` gets no answer. This is how ViceLua behaves on Windows without ViceMenu too. With `ViceMenu.so`
   loaded, ViceLua stands aside and ViceMenu runs the Lua mods with their pages.
 
